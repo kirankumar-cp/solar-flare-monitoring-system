@@ -1,0 +1,339 @@
+{
+  "status": "not_validated",
+  "validated": false,
+  "model": "RandomForestClassifier",
+  "feature_names": [
+    "flux_w_m2",
+    "log10_flux",
+    "mean_log10_flux_5m",
+    "mean_log10_flux_10m",
+    "mean_log10_flux_30m",
+    "max_log10_flux_30m",
+    "std_log10_flux_10m",
+    "std_log10_flux_30m",
+    "log10_flux_rate_per_minute_5m",
+    "log10_flux_rate_per_minute_10m",
+    "log10_flux_trend_per_minute_30m",
+    "elevated_flux_fraction_5m",
+    "elevated_flux_fraction_10m",
+    "elevated_flux_fraction_30m"
+  ],
+  "target": {
+    "name": "goes_xray_threshold_crossing_within_60m",
+    "threshold_class": "C1.0",
+    "threshold_flux_w_m2": 1e-06,
+    "horizon_minutes": 60,
+    "positive_definition": "At least one transition from below to at or above the threshold occurs between adjacent valid samples from minute 0 through minute 60.",
+    "negative_definition": "All 60 future one-minute samples are valid and no upward threshold crossing occurs.",
+    "label_source": "NOAA NCEI GOES XRS observed flux"
+  },
+  "source_summary": {
+    "satellite": 13,
+    "files_read": 347,
+    "valid_observation_count": 485594,
+    "first_valid_observation": "2015-01-13T19:54:00+00:00",
+    "last_valid_observation": "2015-12-31T23:59:00+00:00",
+    "skipped_missing": 6564,
+    "skipped_quality_flagged": 7522,
+    "observation_gap_count": 239
+  },
+  "satellite": 13,
+  "feature_history_minutes": 30,
+  "model_hyperparameters": {
+    "n_estimators": 300,
+    "max_depth": 8,
+    "min_samples_leaf": 10,
+    "class_weight": "balanced",
+    "random_state": 42,
+    "n_jobs": -1
+  },
+  "decision_threshold": 0.5995403794897479,
+  "decision_threshold_selection": {
+    "method": "maximize validation F1 subject to validation false-positive rate and precision gates",
+    "selected": true,
+    "validation_only": true,
+    "maximum_false_positive_rate": 0.1,
+    "minimum_precision": 0.5
+  },
+  "boundary_embargo_minutes": 60,
+  "minimum_samples_per_class_per_split": 30,
+  "split_method": "chronological 60/20/20 with 60-minute label embargo",
+  "split_counts": {
+    "training": {
+      "samples": 280146,
+      "positive": 57616,
+      "negative": 222530
+    },
+    "validation": {
+      "samples": 93342,
+      "positive": 17678,
+      "negative": 75664
+    },
+    "test": {
+      "samples": 93403,
+      "positive": 17248,
+      "negative": 76155
+    }
+  },
+  "splits": {
+    "training": {
+      "class_distribution": {
+        "samples": 280146,
+        "positive": 57616,
+        "negative": 222530
+      },
+      "random_forest": {
+        "sample_count": 280146,
+        "positive_count": 57616,
+        "negative_count": 222530,
+        "positive_to_negative_ratio": 0.2589134049341662,
+        "precision": 0.5116324637832612,
+        "recall": 0.6797938072757568,
+        "f1_score": 0.5838457467820436,
+        "confusion_matrix": [
+          [
+            185144,
+            37386
+          ],
+          [
+            18449,
+            39167
+          ]
+        ],
+        "false_positive_rate": 0.16800431402507526,
+        "false_negative_rate": 0.3202061927242433,
+        "roc_auc": 0.8518847668108939,
+        "roc_auc_interpretation": "ranking metric; not a calibrated probability",
+        "average_precision": 0.6042137331901435,
+        "average_precision_interpretation": "area under the precision-recall curve; not a calibrated probability",
+        "precision_recall": {
+          "precision": 0.5116324637832612,
+          "recall": 0.6797938072757568,
+          "decision_threshold": 0.5995403794897479
+        },
+        "true_negative": 185144,
+        "false_positive": 37386,
+        "false_negative": 18449,
+        "true_positive": 39167
+      },
+      "persistence": {
+        "sample_count": 280146,
+        "positive_count": 57616,
+        "negative_count": 222530,
+        "positive_to_negative_ratio": 0.2589134049341662,
+        "precision": 0.1902571174051521,
+        "recall": 0.2706019161344071,
+        "f1_score": 0.22342597966509747,
+        "confusion_matrix": [
+          [
+            156174,
+            66356
+          ],
+          [
+            42025,
+            15591
+          ]
+        ],
+        "false_positive_rate": 0.2981890082236103,
+        "false_negative_rate": 0.7293980838655929,
+        "roc_auc": 0.6342561405341689,
+        "roc_auc_interpretation": "ranking metric; not a calibrated probability",
+        "average_precision": 0.23743856276966818,
+        "average_precision_interpretation": "area under the precision-recall curve; not a calibrated probability",
+        "precision_recall": {
+          "precision": 0.1902571174051521,
+          "recall": 0.2706019161344071,
+          "decision_threshold": 1e-06
+        },
+        "true_negative": 156174,
+        "false_positive": 66356,
+        "false_negative": 42025,
+        "true_positive": 15591
+      }
+    },
+    "validation": {
+      "class_distribution": {
+        "samples": 93342,
+        "positive": 17678,
+        "negative": 75664
+      },
+      "random_forest": {
+        "sample_count": 93342,
+        "positive_count": 17678,
+        "negative_count": 75664,
+        "positive_to_negative_ratio": 0.2336381898921548,
+        "precision": 0.5690343176376695,
+        "recall": 0.5646566353659916,
+        "f1_score": 0.5668370244179444,
+        "confusion_matrix": [
+          [
+            68104,
+            7560
+          ],
+          [
+            7696,
+            9982
+          ]
+        ],
+        "false_positive_rate": 0.09991541552125185,
+        "false_negative_rate": 0.43534336463400836,
+        "roc_auc": 0.8660903687911743,
+        "roc_auc_interpretation": "ranking metric; not a calibrated probability",
+        "average_precision": 0.5881202711530338,
+        "average_precision_interpretation": "area under the precision-recall curve; not a calibrated probability",
+        "precision_recall": {
+          "precision": 0.5690343176376695,
+          "recall": 0.5646566353659916,
+          "decision_threshold": 0.5995403794897479
+        },
+        "true_negative": 68104,
+        "false_positive": 7560,
+        "false_negative": 7696,
+        "true_positive": 9982
+      },
+      "persistence": {
+        "sample_count": 93342,
+        "positive_count": 17678,
+        "negative_count": 75664,
+        "positive_to_negative_ratio": 0.2336381898921548,
+        "precision": 0.1859305593327894,
+        "recall": 0.23203982350944677,
+        "f1_score": 0.20644187216909915,
+        "confusion_matrix": [
+          [
+            57704,
+            17960
+          ],
+          [
+            13576,
+            4102
+          ]
+        ],
+        "false_positive_rate": 0.23736519348699514,
+        "false_negative_rate": 0.7679601764905533,
+        "roc_auc": 0.7015881615228852,
+        "roc_auc_interpretation": "ranking metric; not a calibrated probability",
+        "average_precision": 0.25483206083672005,
+        "average_precision_interpretation": "area under the precision-recall curve; not a calibrated probability",
+        "precision_recall": {
+          "precision": 0.1859305593327894,
+          "recall": 0.23203982350944677,
+          "decision_threshold": 1e-06
+        },
+        "true_negative": 57704,
+        "false_positive": 17960,
+        "false_negative": 13576,
+        "true_positive": 4102
+      }
+    },
+    "test": {
+      "class_distribution": {
+        "samples": 93403,
+        "positive": 17248,
+        "negative": 76155
+      },
+      "random_forest": {
+        "sample_count": 93403,
+        "positive_count": 17248,
+        "negative_count": 76155,
+        "positive_to_negative_ratio": 0.22648545729105116,
+        "precision": 0.5076898599915146,
+        "recall": 0.5550208719851577,
+        "f1_score": 0.5303013516507866,
+        "confusion_matrix": [
+          [
+            66872,
+            9283
+          ],
+          [
+            7675,
+            9573
+          ]
+        ],
+        "false_positive_rate": 0.12189613288687545,
+        "false_negative_rate": 0.4449791280148423,
+        "roc_auc": 0.8100476197784788,
+        "roc_auc_interpretation": "ranking metric; not a calibrated probability",
+        "average_precision": 0.5227882754039211,
+        "average_precision_interpretation": "area under the precision-recall curve; not a calibrated probability",
+        "precision_recall": {
+          "precision": 0.5076898599915146,
+          "recall": 0.5550208719851577,
+          "decision_threshold": 0.5995403794897479
+        },
+        "true_negative": 66872,
+        "false_positive": 9283,
+        "false_negative": 7675,
+        "true_positive": 9573
+      },
+      "persistence": {
+        "sample_count": 93403,
+        "positive_count": 17248,
+        "negative_count": 76155,
+        "positive_to_negative_ratio": 0.22648545729105116,
+        "precision": 0.20061771725396602,
+        "recall": 0.24855055658627087,
+        "f1_score": 0.22202656860967968,
+        "confusion_matrix": [
+          [
+            59073,
+            17082
+          ],
+          [
+            12961,
+            4287
+          ]
+        ],
+        "false_positive_rate": 0.22430569233799488,
+        "false_negative_rate": 0.7514494434137291,
+        "roc_auc": 0.6744283644886679,
+        "roc_auc_interpretation": "ranking metric; not a calibrated probability",
+        "average_precision": 0.24082238781884124,
+        "average_precision_interpretation": "area under the precision-recall curve; not a calibrated probability",
+        "precision_recall": {
+          "precision": 0.20061771725396602,
+          "recall": 0.24855055658627087,
+          "decision_threshold": 1e-06
+        },
+        "true_negative": 59073,
+        "false_positive": 17082,
+        "false_negative": 12961,
+        "true_positive": 4287
+      }
+    }
+  },
+  "validation_checks": {
+    "validation_false_positive_rate": true,
+    "test_false_positive_rate": false,
+    "validation_precision": true,
+    "test_precision": true,
+    "test_f1_score": true,
+    "test_roc_auc": true,
+    "test_average_precision_above_prevalence": true,
+    "decision_threshold_selected_on_validation": true,
+    "beats_persistence_f1_on_validation": true,
+    "beats_persistence_f1_on_test": true
+  },
+  "overfitting": {
+    "detected": false,
+    "training_minus_validation_f1": 0.017008722364099227,
+    "training_minus_validation_roc_auc": -0.014205601980280425,
+    "maximum_f1_gap": 0.25,
+    "maximum_roc_auc_gap": 0.15
+  },
+  "labeled_sample_count": 467011,
+  "evaluated_split_sample_count": 466891,
+  "known_future_window_class_distribution": {
+    "samples": 467011,
+    "positive": 92542,
+    "negative": 374469
+  },
+  "feature_history_candidate_count": 479734,
+  "unknown_incomplete_future_window_count": 12723,
+  "embargoed_labeled_window_count": 120,
+  "first_labeled_observation": "2015-01-13T20:24:00+00:00",
+  "last_labeled_observation": "2015-12-31T22:59:00+00:00",
+  "probability_calibrated": false,
+  "serving_calibration_compatibility": "unverified: training uses NOAA NCEI science-quality GOES-13 data; the live NOAA SWPC feed is a different product/sensor era",
+  "reason": "No model artifact was saved because validation/test gates, validation-only threshold selection, or the persistence comparison failed."
+}

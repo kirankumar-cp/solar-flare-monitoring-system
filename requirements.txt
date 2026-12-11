@@ -1,0 +1,13 @@
+fastapi
+uvicorn
+requests
+python-dotenv
+pymongo
+psycopg[binary]>=3.2,<4
+netCDF4
+pandas
+numpy
+scikit-learn
+joblib
+pytest
+httpx

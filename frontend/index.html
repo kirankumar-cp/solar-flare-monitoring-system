@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#080d18">
+    <meta name="description" content="Real-time solar flare detection and monitoring dashboard">
+    <title>Solar Activity Monitoring System</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=display" rel="stylesheet">
+    <link rel="stylesheet" href="css/style.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" defer></script>
+    <script src="js/api.js" defer></script>
+    <script src="js/charts.js" defer></script>
+    <script src="js/app.js" defer></script>
+  </head>
+  <body>
+    <aside class="sidebar" id="sidebar">
+      <button class="mobile-close" id="mobile-close" type="button" aria-label="Close navigation">×</button>
+      <a class="brand" href="#sun" data-view-link="sun" aria-label="Solar Activity Monitoring System home">
+        <span class="brand-mark" aria-hidden="true">☀</span>
+        <span class="brand-copy">
+          <span class="brand-name">SOLAR ACTIVITY</span>
+          <span class="brand-caption">MONITORING SYSTEM</span>
+        </span>
+      </a>
+      <nav class="sidebar-nav" aria-label="Primary navigation">
+        <p class="nav-section">PRIMARY VIEWS</p>
+        <button class="nav-link active" type="button" data-view="sun"><span>☀</span> VIEW SUN</button>
+        <button class="nav-link" type="button" data-view="earth"><span>◎</span> VIEW EARTH</button>
+        <button class="nav-link" type="button" data-view="historical"><span>⌁</span> HISTORICAL OBSERVATIONS</button>
+        <button class="nav-link" type="button" data-view="forecast"><span>◷</span> SOLAR PROBABILITY FORECAST</button>
+        <p class="nav-section">MORE</p>
+        <button class="nav-link" type="button" data-view="events"><span>✦</span> NASA EVENTS</button>
+        <button class="nav-link" type="button" data-view="health"><span>◉</span> SYSTEM HEALTH</button>
+      </nav>
+      <div class="sidebar-status">
+        <span class="status-dot" id="sidebar-status-dot"></span>
+        <div>
+          <strong id="sidebar-status-label">CONNECTING</strong>
+          <small id="sidebar-status-time">Waiting for NOAA</small>
+        </div>
+      </div>
+    </aside>
+
+    <div class="main-shell">
+      <header class="topbar">
+        <button class="mobile-menu" id="mobile-menu" type="button" aria-label="Open navigation">☰</button>
+        <div>
+          <p class="eyebrow" id="view-eyebrow">LIVE OBSERVATIONS</p>
+          <h1 id="view-title">VIEW SUN</h1>
+        </div>
+        <div class="topbar-actions">
+          <span class="utc-clock" id="utc-clock">UTC --:--:--</span>
+          <button class="refresh-button" id="refresh-button" type="button"><span>↻</span><span>Refresh</span></button>
+        </div>
+      </header>
+
+      <main class="content">
+        <section class="view active" id="view-sun" data-view-section="sun">
+          <div class="metric-grid">
+            <article class="card metric-card"><span class="card-label">CURRENT X-RAY FLUX</span><strong class="metric-value" id="sun-flux">—</strong><small>W/m² · 0.1–0.8 nm</small></article>
+            <article class="card metric-card"><span class="card-label">OBSERVED FLARE CLASS</span><strong class="metric-value orange" id="sun-class">—</strong><small id="sun-class-note">NOAA GOES observed value</small></article>
+            <article class="card metric-card"><span class="card-label">GOES SATELLITE</span><strong class="metric-value" id="sun-satellite">—</strong><small id="sun-observed">Timestamp unavailable</small></article>
+            <article class="card metric-card"><span class="card-label">ACTIVITY STATUS</span><strong class="metric-value" id="sun-freshness">—</strong><small id="sun-age">Waiting for observation</small></article>
+          </div>
+          <article class="card activity-risk-card activity-risk-unknown" id="activity-risk-card" aria-live="polite">
+            <div class="activity-risk-indicator" aria-hidden="true">!</div>
+            <div class="activity-risk-copy"><span class="card-label">CURRENT ACTIVITY RISK</span><strong id="sun-risk">CHECKING</strong><small id="sun-risk-detail">Waiting for a fresh NOAA GOES observation.</small></div>
+            <span class="status-pill status-unknown" id="sun-risk-pill">CHECKING</span>
+          </article>
+          <article class="card image-card sun-image-card">
+            <div class="section-heading">
+              <div><p class="eyebrow">NOAA GOES · SUVI 195 Å</p><h2>Latest solar observation</h2></div>
+              <a class="external-link" id="sun-image-source" href="https://www.swpc.noaa.gov/products/solar-ultraviolet-imager-suvi" target="_blank" rel="noopener noreferrer">NOAA source ↗</a>
+            </div>
+            <div class="observation-image-wrap">
+              <img id="sun-observation-image" src="https://services.swpc.noaa.gov/images/animations/suvi/primary/195/latest.png" alt="Latest NOAA GOES SUVI 195 angstrom solar observation" loading="lazy">
+            </div>
+            <p class="source-note" id="sun-image-status">Source: NOAA GOES SUVI 195 Å · Latest published image</p>
+          </article>
+          <article class="card sun-chart-card">
+            <div class="section-heading">
+              <div><p class="eyebrow">REAL GOES OBSERVATIONS</p><h2>Class-separated X-ray history</h2></div>
+              <div class="range-controls" aria-label="Chart time range">
+                <button type="button" data-range="6">6H</button>
+                <button type="button" data-range="24" class="active">24H</button>
+                <button type="button" data-range="168">7D</button>
+              </div>
+            </div>
+            <div class="class-chart-grid" id="class-chart-grid"></div>
+          </article>
+        </section>
+
+        <section class="view" id="view-earth" data-view-section="earth" hidden>
+          <article class="card image-card earth-image-card">
+            <div class="section-heading">
+              <div><p class="eyebrow">NASA DSCOVR · EPIC</p><h2>Latest full-Earth observation</h2></div>
+              <a class="external-link" href="https://epic.gsfc.nasa.gov/" target="_blank" rel="noopener noreferrer">NASA EPIC ↗</a>
+            </div>
+            <div class="observation-image-wrap earth-image-wrap">
+              <img id="earth-observation-image" alt="Latest NASA DSCOVR EPIC full-Earth observation" loading="lazy">
+            </div>
+            <p class="source-note" id="earth-image-status">Source: NASA DSCOVR EPIC · Waiting for latest published observation</p>
+          </article>
+          <article class="card radar-card">
+            <div class="section-heading">
+              <div><p class="eyebrow">ORBITAL RADAR · ORBITAL EYE</p><h2>Earth orbital view</h2></div>
+              <a class="external-link" href="https://orbitalradar.com/orbital-eye?embed=1" target="_blank" rel="noopener noreferrer">Open Full Orbital Radar ↗</a>
+            </div>
+            <div class="radar-wrap" id="radar-wrap">
+              <iframe id="orbital-radar" title="Orbital Radar Orbital Eye" src="https://orbitalradar.com/orbital-eye?embed=1" width="100%" height="650" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe>
+              <div class="iframe-fallback" id="radar-fallback" hidden>
+                <strong>Orbital Radar could not be embedded here.</strong>
+                <p>Use the full-screen link above. No satellite information is fabricated by this dashboard.</p>
+              </div>
+            </div>
+            <p class="source-note">Official widget: <a href="https://orbitalradar.com/" target="_blank" rel="noopener noreferrer">Orbital Radar</a></p>
+          </article>
+        </section>
+
+        <section class="view" id="view-historical" data-view-section="historical" hidden>
+          <article class="card">
+            <div class="section-heading historical-heading">
+              <div><p class="eyebrow">SUPABASE + NOAA HISTORY</p><h2>Historical GOES observations</h2></div>
+            </div>
+            <div class="filter-pills" id="history-class-filters">
+              <button type="button" data-class="ALL" class="active">ALL</button>
+              <button type="button" data-class="B">B</button>
+              <button type="button" data-class="C">C</button>
+            </div>
+            <div class="history-stats">
+              <span><small>COUNT</small><strong id="history-count">—</strong></span>
+              <span><small>MAXIMUM</small><strong id="history-max">—</strong></span>
+              <span><small>MINIMUM</small><strong id="history-min">—</strong></span>
+              <span><small>MEAN</small><strong id="history-average">—</strong></span>
+            </div>
+            <div class="chart-wrap history-chart-wrap"><canvas id="history-chart" aria-label="Historical GOES X-ray flux chart" role="img"></canvas><div class="chart-empty" id="history-chart-empty"><p>Loading observations…</p></div></div>
+            <div class="table-scroll">
+              <table><thead><tr><th>OBSERVED UTC</th><th>CLASS</th><th>FLUX W/m²</th><th>SATELLITE</th></tr></thead><tbody id="history-body"><tr><td class="table-message" colspan="4">Loading historical observations…</td></tr></tbody></table>
+            </div>
+            <p class="source-note" id="history-source">Source: Supabase PostgreSQL</p>
+          </article>
+          <article class="card event-subcard">
+            <div class="section-heading"><div><p class="eyebrow">NASA DONKI</p><h2>Historical flare events</h2></div></div>
+            <div class="event-list" id="historical-nasa-events"><div class="empty-state">Loading official event records…</div></div>
+          </article>
+        </section>
+
+        <section class="view" id="view-forecast" data-view-section="forecast" hidden>
+          <article class="card forecast-card-large">
+            <div class="section-heading">
+              <div><p class="eyebrow">OFFICIAL NOAA SWPC PRODUCT</p><h2>Solar probability forecast</h2></div>
+              <span class="status-pill status-unknown" id="forecast-status">CHECKING</span>
+            </div>
+            <div class="forecast-grid" id="forecast-grid"><div class="empty-state">Loading NOAA probabilities…</div></div>
+            <div class="forecast-meta" id="forecast-meta"></div>
+            <p class="source-note" id="forecast-source">Source: NOAA Space Weather Prediction Center</p>
+          </article>
+        </section>
+
+        <section class="view" id="view-events" data-view-section="events" hidden>
+          <div class="events-grid">
+            <article class="card"><div class="section-heading"><div><p class="eyebrow">NASA DONKI · FLR</p><h2>Solar flare events</h2></div><span class="status-pill status-unknown" id="flare-events-status">CHECKING</span></div><div class="event-list" id="nasa-flare-events"><div class="empty-state">Loading flare events…</div></div></article>
+            <article class="card"><div class="section-heading"><div><p class="eyebrow">NASA DONKI · CME</p><h2>Coronal mass ejections</h2></div><span class="status-pill status-unknown" id="cme-events-status">CHECKING</span></div><div class="event-list" id="nasa-cme-events"><div class="empty-state">Loading CME events…</div></div></article>
+          </div>
+        </section>
+
+        <section class="view" id="view-health" data-view-section="health" hidden>
+          <div class="health-grid">
+            <article class="card"><span class="card-label">NOAA GOES</span><span class="status-pill status-unknown" id="health-noaa-goes">UNKNOWN</span><small id="health-goes-detail">Not checked</small></article>
+            <article class="card"><span class="card-label">NOAA SOLAR PROBABILITY</span><span class="status-pill status-unknown" id="health-noaa-forecast">UNKNOWN</span><small id="health-forecast-detail">Not checked</small></article>
+            <article class="card"><span class="card-label">NASA DONKI</span><span class="status-pill status-unknown" id="health-nasa">UNKNOWN</span><small id="health-nasa-detail">Not checked</small></article>
+            <article class="card"><span class="card-label">SUPABASE POSTGRESQL</span><span class="status-pill status-unknown" id="health-database">UNKNOWN</span><small id="health-database-detail">Not checked</small></article>
+          </div>
+          <article class="card health-log-card"><div class="section-heading"><div><p class="eyebrow">BACKEND STATUS</p><h2>Latest retrievals and errors</h2></div></div><div id="health-log" class="health-log"><div class="empty-state">Waiting for status checks…</div></div></article>
+        </section>
+      </main>
+      <footer class="footer"><span>SOLAR ACTIVITY MONITORING SYSTEM</span><span>NOAA · NASA DONKI · Supabase</span></footer>
+    </div>
+    <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+    <div class="toast" id="error-toast" role="alert" hidden></div>
+  </body>
+</html>
