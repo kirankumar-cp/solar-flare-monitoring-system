@@ -321,7 +321,11 @@ def test_refresh_endpoint_saves_latest_observation(
 
 
 def test_cors_allows_configured_frontend_origins(client: TestClient) -> None:
-    for origin in ("http://localhost:5500", "http://127.0.0.1:5500"):
+    for origin in (
+        "http://localhost:5500",
+        "http://127.0.0.1:5500",
+        "https://solar-flare-monitoring-system-1.onrender.com",
+    ):
         response = client.options(
             "/api/solar/current",
             headers={

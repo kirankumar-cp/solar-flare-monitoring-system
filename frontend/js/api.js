@@ -1,7 +1,7 @@
 (function () {
   "use strict";
 
-  const API_BASE_URL = window.SOLAR_API_BASE_URL || "http://127.0.0.1:8000";
+  const API_BASE_URL = window.SOLAR_API_BASE_URL || "https://solar-flare-monitoring-system.onrender.com";
 
   async function request(path, options) {
     let response;
@@ -15,7 +15,7 @@
         cache: "no-store",
       });
     } catch (error) {
-      throw new Error("Cannot reach the FastAPI backend. Check that it is running on port 8000.");
+      throw new Error("Cannot reach the FastAPI backend.");
     }
 
     let payload;
