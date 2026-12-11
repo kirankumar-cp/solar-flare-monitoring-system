@@ -94,7 +94,11 @@
     const body=byId("history-body");body.innerHTML='<tr><td class="table-message" colspan="4">Loading historical observations…</td></tr>';
     try{
       const payload=await window.SolarApi.history(500);
-      const observations=(payload.observations||[]).slice().sort((a,b)=>new Date(a.time_tag||a.observed_at)-new Date(b.time_tag||b.observed_at));
+      if(!payload||!Array.isArray(payload.observations)){
+        console.error("[SolarDashboard] Invalid response from /api/solar/history",payload);
+        throw new Error("Invalid response from /api/solar/history: expected an observations array.");
+      }
+      const observations=payload.observations.slice().sort((a,b)=>new Date(a.time_tag||a.observed_at)-new Date(b.time_tag||b.observed_at));
       latestHistory=observations;
       const filtered=selectedClass==="ALL"?observations:observations.filter(item=>classifyFluxForTable(item.flux)===selectedClass);
       const fluxes=filtered.map(item=>Number(item.flux)).filter(Number.isFinite);

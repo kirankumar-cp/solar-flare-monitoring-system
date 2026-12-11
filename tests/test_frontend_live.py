@@ -32,15 +32,46 @@ def test_frontend_uses_official_orbital_radar_embed() -> None:
 def test_frontend_api_and_chart_thresholds_cover_real_views() -> None:
     api_js = (PROJECT_ROOT / "frontend" / "js" / "api.js").read_text(encoding="utf-8")
     charts_js = (PROJECT_ROOT / "frontend" / "js" / "charts.js").read_text(encoding="utf-8")
+    index_html = (PROJECT_ROOT / "frontend" / "index.html").read_text(encoding="utf-8")
 
     assert 'live: () => request("/api/solar/live")' in api_js
     assert 'nasaCmeEvents: () => request("/api/nasa/cme-events")' in api_js
     assert 'probabilities: () => request("/api/solar/probabilities")' in api_js
-    assert "1e-7" in charts_js
-    assert "1e-6" in charts_js
-    assert '["A",1e-8' not in charts_js
-    assert '["M",1e-5' not in charts_js
-    assert '["X",1e-4' not in charts_js
+    for chart_class in (
+        '["B",1e-7,1e-6',
+        '["C",1e-6,1e-5',
+        '["M",1e-5,1e-4',
+        '["X",1e-4,Infinity',
+    ):
+        assert chart_class in charts_js
+    for flare_class in ("B", "C", "M", "X"):
+        assert f'data-class="{flare_class}"' in index_html
+
+
+def test_frontend_uses_central_production_api_and_logs_endpoint_errors() -> None:
+    frontend_root = PROJECT_ROOT / "frontend"
+    frontend_source = "\n".join(
+        path.read_text(encoding="utf-8")
+        for path in frontend_root.rglob("*")
+        if path.is_file() and path.suffix in {".js", ".html"}
+    )
+    api_js = (frontend_root / "js" / "api.js").read_text(encoding="utf-8")
+
+    assert 'window.SOLAR_API_BASE_URL || "https://solar-flare-monitoring-system.onrender.com"' in api_js
+    assert frontend_source.count("fetch(") == 1
+    assert "localhost:8000" not in frontend_source
+    assert "127.0.0.1:8000" not in frontend_source
+    for endpoint in (
+        "/api/solar/current",
+        "/api/solar/history",
+        "/api/solar/status",
+        "/api/solar/probabilities",
+        "/api/nasa/status",
+        "/api/nasa/events",
+        "/api/database/status",
+    ):
+        assert endpoint in api_js
+    assert "console.error" in api_js
 
 
 def test_frontend_has_official_sun_and_earth_observation_images() -> None:

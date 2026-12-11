@@ -4,9 +4,10 @@
   const API_BASE_URL = window.SOLAR_API_BASE_URL || "https://solar-flare-monitoring-system.onrender.com";
 
   async function request(path, options) {
+    const endpoint = `${API_BASE_URL.replace(/\/+$/, "")}${path}`;
     let response;
     try {
-      response = await fetch(`${API_BASE_URL}${path}`, {
+      response = await fetch(endpoint, {
         ...options,
         headers: {
           Accept: "application/json",
@@ -15,14 +16,25 @@
         cache: "no-store",
       });
     } catch (error) {
-      throw new Error("Cannot reach the FastAPI backend.");
+      const reason = error instanceof Error ? error.message : String(error);
+      console.error(`[SolarApi] Network or CORS failure for ${path}`, {
+        endpoint,
+        reason,
+        error,
+      });
+      throw new Error(`Cannot reach the FastAPI backend at ${path}: ${reason}`);
     }
 
     let payload;
     try {
       payload = await response.json();
     } catch (error) {
-      throw new Error(`Backend returned an unreadable response (${response.status}).`);
+      console.error(`[SolarApi] Invalid JSON from ${path}`, {
+        endpoint,
+        status: response.status,
+        error,
+      });
+      throw new Error(`Backend returned an unreadable response for ${path} (HTTP ${response.status}).`);
     }
     if (!response.ok) {
       const detail = payload && payload.detail;
@@ -31,7 +43,11 @@
         : detail && detail.message
           ? detail.message
           : `Backend request failed (${response.status}).`;
-      throw new Error(message);
+      console.error(`[SolarApi] HTTP ${response.status} for ${path}`, {
+        endpoint,
+        detail,
+      });
+      throw new Error(`Backend request failed for ${path} (HTTP ${response.status}): ${message}`);
     }
     return payload;
   }
