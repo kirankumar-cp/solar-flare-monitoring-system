@@ -4,7 +4,9 @@ import hashlib
 import json
 import logging
 import math
+import re
 import threading
+import traceback
 from collections.abc import Mapping, Sequence
 from contextlib import contextmanager
 from datetime import datetime, timezone
@@ -29,6 +31,52 @@ _TABLE_NAMES = (
 logger = logging.getLogger(__name__)
 OBSERVATION_IMPORT_BATCH_SIZE = 2000
 OBSERVATION_IMPORT_CONNECTION_BATCHES = 10
+_DATABASE_URL_PATTERN = re.compile(r"(?i)\b(?:postgres(?:ql)?|https?)://[^\s'\"<>]+")
+_SECRET_ASSIGNMENT_PATTERN = re.compile(
+    r"(?i)\b(password|passwd|secret|api[_-]?key|token)(\s*[=:]\s*)"
+    r"(?:\"[^\"]*\"|'[^']*'|[^\s,;]+)"
+)
+_DATABASE_ERROR_LOGGED_ATTRIBUTE = "_solaris_database_error_logged"
+
+
+def _sanitize_database_log_value(value: str) -> str:
+    sanitized = _DATABASE_URL_PATTERN.sub("[REDACTED_URL]", value)
+    return _SECRET_ASSIGNMENT_PATTERN.sub(r"\1\2[REDACTED]", sanitized)
+
+
+def _log_database_error(
+    exc: psycopg.Error, *, operation: str, statement: str | None = None
+) -> None:
+    if getattr(exc, _DATABASE_ERROR_LOGGED_ATTRIBUTE, False):
+        return
+
+    formatted_traceback = "".join(traceback.format_tb(exc.__traceback__))
+    logger.error(
+        "Supabase PostgreSQL failure operation=%s exception_class=%s "
+        "sqlstate=%s message=%s statement=%s traceback=%s",
+        operation,
+        type(exc).__name__,
+        exc.sqlstate or "unavailable",
+        _sanitize_database_log_value(str(exc)),
+        _sanitize_database_log_value(statement or "<connection or transaction>"),
+        _sanitize_database_log_value(formatted_traceback),
+    )
+    setattr(exc, _DATABASE_ERROR_LOGGED_ATTRIBUTE, True)
+
+
+def _execute(
+    cursor: Any,
+    statement: str,
+    parameters: Any = None,
+    *,
+    operation: str,
+) -> Any:
+    try:
+        return cursor.execute(statement, parameters)
+    except psycopg.Error as exc:
+        _log_database_error(exc, operation=operation, statement=statement)
+        raise
+
 
 _SCHEMA_STATEMENTS = (
     """
@@ -200,7 +248,9 @@ class SolarFlareDatabase:
         self._schema_lock = threading.Lock()
 
     @contextmanager
-    def _connection(self) -> Generator[Any, None, None]:
+    def _connection(
+        self, operation: str = "database_operation"
+    ) -> Generator[Any, None, None]:
         if not self.config.supabase_db_url:
             raise DatabaseError("SUPABASE_DB_URL is not configured.")
         try:
@@ -215,24 +265,27 @@ class SolarFlareDatabase:
                         if not self._schema_ready:
                             with connection.cursor() as cursor:
                                 for statement in _SCHEMA_STATEMENTS:
-                                    cursor.execute(statement)
+                                    _execute(
+                                        cursor,
+                                        statement,
+                                        operation="initialize_schema",
+                                    )
                             connection.commit()
                             self._schema_ready = True
                 yield connection
         except psycopg.Error as exc:
             self._schema_ready = False
-            logger.warning(
-                "Supabase PostgreSQL operation failed: %s (SQLSTATE %s).",
-                type(exc).__name__,
-                exc.sqlstate,
+            _log_database_error(
+                exc,
+                operation=operation,
             )
             raise DatabaseError("Supabase PostgreSQL operation failed.") from exc
 
     def connect(self) -> None:
         """Verify connectivity and create the required tables and indexes."""
-        with self._connection() as connection:
+        with self._connection("check_connection") as connection:
             with connection.cursor() as cursor:
-                cursor.execute("SELECT 1")
+                _execute(cursor, "SELECT 1", operation="check_connection")
                 cursor.fetchone()
 
     def connection_status(self) -> dict[str, Any]:
@@ -249,9 +302,10 @@ class SolarFlareDatabase:
 
     def table_names(self) -> set[str]:
         self.connect()
-        with self._connection() as connection:
+        with self._connection("list_tables") as connection:
             with connection.cursor() as cursor:
-                cursor.execute(
+                _execute(
+                    cursor,
                     """
                     SELECT table_name
                     FROM information_schema.tables
@@ -259,6 +313,7 @@ class SolarFlareDatabase:
                       AND table_name = ANY(%s)
                     """,
                     (list(_TABLE_NAMES),),
+                    operation="list_tables",
                 )
                 return {row["table_name"] for row in cursor.fetchall()}
 
@@ -279,9 +334,10 @@ class SolarFlareDatabase:
             row["created_at"],
             row["raw_data"],
         )
-        with self._connection() as connection:
+        with self._connection("upsert_observation") as connection:
             with connection.cursor() as cursor:
-                cursor.execute(
+                _execute(
+                    cursor,
                     """
                     INSERT INTO solar_observations
                         (observed_at, satellite, flux, observed_flux, energy,
@@ -293,11 +349,13 @@ class SolarFlareDatabase:
                     RETURNING id
                     """,
                     values,
+                    operation="upsert_observation",
                 )
                 inserted = cursor.fetchone()
                 if inserted is not None:
                     return True
-                cursor.execute(
+                _execute(
+                    cursor,
                     """
                     UPDATE solar_observations
                     SET flux = %s, observed_flux = %s, source = %s,
@@ -319,6 +377,7 @@ class SolarFlareDatabase:
                         row["satellite"],
                         row["energy"],
                     ),
+                    operation="upsert_observation",
                 )
                 return False
 
@@ -373,7 +432,12 @@ class SolarFlareDatabase:
         return payload
 
     @staticmethod
-    def _write_observation_batch(connection: Any, payload: list[dict[str, Any]]) -> int:
+    def _write_observation_batch(
+        connection: Any,
+        payload: list[dict[str, Any]],
+        *,
+        operation: str,
+    ) -> int:
         recordset = """
             jsonb_to_recordset(%s::jsonb) AS incoming(
                 observed_at timestamptz,
@@ -390,7 +454,8 @@ class SolarFlareDatabase:
             )
         """
         with connection.cursor() as cursor:
-            cursor.execute(
+            _execute(
+                cursor,
                 f"""
                 INSERT INTO solar_observations
                     (observed_at, satellite, flux, observed_flux, energy,
@@ -412,6 +477,7 @@ class SolarFlareDatabase:
                 RETURNING (xmax = 0) AS inserted
                 """,
                 (Jsonb(payload),),
+                operation=operation,
             )
             return sum(bool(row["inserted"]) for row in cursor.fetchall())
 
@@ -422,9 +488,11 @@ class SolarFlareDatabase:
         if not observations:
             return {"inserted": 0, "duplicates": 0}
         payload = self._prepare_observation_batch(observations)
-        with self._connection() as connection:
+        with self._connection("import_observation_batch") as connection:
             with connection.transaction():
-                inserted = self._write_observation_batch(connection, payload)
+                inserted = self._write_observation_batch(
+                    connection, payload, operation="import_observation_batch"
+                )
         return {
             "inserted": inserted,
             "duplicates": len(observations) - inserted,
@@ -450,7 +518,7 @@ class SolarFlareDatabase:
             )
             retry_connection = False
             try:
-                with self._connection() as connection:
+                with self._connection("import_observation_batches") as connection:
                     while batch_index < connection_end:
                         batch = batches[batch_index]
                         payload = self._prepare_observation_batch(batch)
@@ -458,7 +526,9 @@ class SolarFlareDatabase:
                         try:
                             with connection.transaction():
                                 inserted = self._write_observation_batch(
-                                    connection, payload
+                                    connection,
+                                    payload,
+                                    operation="import_observation_batches",
                                 )
                         except psycopg.Error as exc:
                             error = exc
@@ -545,9 +615,10 @@ class SolarFlareDatabase:
         where = f"WHERE {' AND '.join(conditions)}" if conditions else ""
         parameters.append(limit)
         self.connect()
-        with self._connection() as connection:
+        with self._connection("get_observations") as connection:
             with connection.cursor() as cursor:
-                cursor.execute(
+                _execute(
+                    cursor,
                     f"""
                     SELECT id, observed_at, satellite, flux, observed_flux, energy,
                            source, quality_flag, time_tag, electron_correction,
@@ -558,6 +629,7 @@ class SolarFlareDatabase:
                     LIMIT %s
                     """,
                     parameters,
+                    operation="get_observations",
                 )
                 return list(reversed(cursor.fetchall()))
 
@@ -603,9 +675,10 @@ class SolarFlareDatabase:
             ),
             Jsonb(raw),
         )
-        with self._connection() as connection:
+        with self._connection("upsert_event") as connection:
             with connection.cursor() as cursor:
-                cursor.execute(
+                _execute(
+                    cursor,
                     """
                     INSERT INTO solar_events
                         (dedupe_key, event_id, start_time, peak_time, end_time,
@@ -616,10 +689,12 @@ class SolarFlareDatabase:
                     RETURNING id
                     """,
                     values,
+                    operation="upsert_event",
                 )
                 if cursor.fetchone() is not None:
                     return True
-                cursor.execute(
+                _execute(
+                    cursor,
                     """
                     UPDATE solar_events
                     SET event_id = %s, start_time = %s, peak_time = %s,
@@ -628,6 +703,7 @@ class SolarFlareDatabase:
                     WHERE dedupe_key = %s
                     """,
                     (*values[1:8], values[9], values[0]),
+                    operation="upsert_event",
                 )
                 return False
 
@@ -644,9 +720,10 @@ class SolarFlareDatabase:
         if isinstance(limit, bool) or not isinstance(limit, int) or limit < 1:
             raise ValueError("limit must be a positive integer.")
         self.connect()
-        with self._connection() as connection:
+        with self._connection("get_events") as connection:
             with connection.cursor() as cursor:
-                cursor.execute(
+                _execute(
+                    cursor,
                     """
                     SELECT id, dedupe_key, event_id, start_time, peak_time, end_time,
                            peak_flux, flare_class, source, raw_data, created_at, updated_at
@@ -655,6 +732,7 @@ class SolarFlareDatabase:
                     LIMIT %s
                     """,
                     (limit,),
+                    operation="get_events",
                 )
                 events = []
                 for row in cursor.fetchall():
@@ -670,9 +748,10 @@ class SolarFlareDatabase:
     def delete_test_observation(
         self, *, observed_at: datetime, satellite: int, source: str
     ) -> bool:
-        with self._connection() as connection:
+        with self._connection("delete_test_observation") as connection:
             with connection.cursor() as cursor:
-                cursor.execute(
+                _execute(
+                    cursor,
                     """
                     DELETE FROM solar_observations
                     WHERE observed_at = %s AND satellite = %s
@@ -680,6 +759,7 @@ class SolarFlareDatabase:
                     RETURNING id
                     """,
                     (_utc_datetime(observed_at), satellite, "0.1-0.8nm", source),
+                    operation="delete_test_observation",
                 )
                 return cursor.fetchone() is not None
 
@@ -698,9 +778,10 @@ class SolarFlareDatabase:
         forecast_key = hashlib.sha256(
             json.dumps(_json_safe(key_value), sort_keys=True, default=str).encode("utf-8")
         ).hexdigest()
-        with self._connection() as connection:
+        with self._connection("save_forecast") as connection:
             with connection.cursor() as cursor:
-                cursor.execute(
+                _execute(
+                    cursor,
                     """
                     INSERT INTO solar_forecasts
                         (forecast_key, issued_at, target_time, horizon_minutes,
@@ -720,20 +801,23 @@ class SolarFlareDatabase:
                         forecast.get("source"),
                         Jsonb(raw),
                     ),
+                    operation="save_forecast",
                 )
         return True
 
     def save_system_log(
         self, level: str, message: str, context: Mapping[str, Any] | None = None
     ) -> None:
-        with self._connection() as connection:
+        with self._connection("save_system_log") as connection:
             with connection.cursor() as cursor:
-                cursor.execute(
+                _execute(
+                    cursor,
                     """
                     INSERT INTO system_logs (level, message, context)
                     VALUES (%s, %s, %s)
                     """,
                     (level, message, Jsonb(_json_safe(context or {}))),
+                    operation="save_system_log",
                 )
 
 

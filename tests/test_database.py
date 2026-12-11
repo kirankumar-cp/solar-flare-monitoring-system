@@ -122,6 +122,44 @@ def test_connection_status_sanitizes_postgresql_errors(db, monkeypatch, caplog) 
     assert "private-password" not in caplog.text
 
 
+def test_query_failure_logs_operation_statement_and_sanitized_traceback(
+    db, monkeypatch, caplog
+) -> None:
+    database, _ = db
+    original_execute = FakeCursor.execute
+
+    def fail_observation_insert(self, query, parameters=None):
+        if "INSERT INTO solar_observations" in query:
+            raise psycopg.ProgrammingError(
+                "query failed: postgresql://user:private-password@db.example/test "
+                "password=private-password api_key=private-api-key"
+            )
+        return original_execute(self, query, parameters)
+
+    monkeypatch.setattr(FakeCursor, "execute", fail_observation_insert)
+    observation = {
+        "time_tag": "2026-01-01T00:00:00Z",
+        "satellite": 18,
+        "flux": 1e-6,
+        "energy": "0.1-0.8nm",
+    }
+
+    with caplog.at_level("ERROR", logger="backend.database"):
+        with pytest.raises(DatabaseError):
+            database.save_observation(observation)
+
+    assert "operation=upsert_observation" in caplog.text
+    assert "exception_class=ProgrammingError" in caplog.text
+    assert "sqlstate=unavailable" in caplog.text
+    assert "INSERT INTO solar_observations" in caplog.text
+    assert "traceback=" in caplog.text
+    assert "[REDACTED_URL]" in caplog.text
+    assert "password=[REDACTED]" in caplog.text
+    assert "api_key=[REDACTED]" in caplog.text
+    assert "private-password" not in caplog.text
+    assert "private-api-key" not in caplog.text
+
+
 def test_connection_status_requires_database_url() -> None:
     database = SolarFlareDatabase(replace(settings, supabase_db_url=None))
 
