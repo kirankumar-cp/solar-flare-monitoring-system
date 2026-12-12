@@ -45,8 +45,10 @@ def test_frontend_api_and_chart_thresholds_cover_real_views() -> None:
     assert '["M",1e-5,1e-4' not in charts_js
     assert '["X",1e-4,Infinity' not in charts_js
     assert "<h2>B- and C-class X-ray history</h2>" in index_html
-    for flare_class in ("B", "C", "M", "X"):
+    for flare_class in ("B", "C"):
         assert f'data-class="{flare_class}"' in index_html
+    assert 'data-class="M"' not in index_html
+    assert 'data-class="X"' not in index_html
 
 
 def test_frontend_uses_central_production_api_and_logs_endpoint_errors() -> None:
