@@ -40,10 +40,11 @@ def test_frontend_api_and_chart_thresholds_cover_real_views() -> None:
     for chart_class in (
         '["B",1e-7,1e-6',
         '["C",1e-6,1e-5',
-        '["M",1e-5,1e-4',
-        '["X",1e-4,Infinity',
     ):
         assert chart_class in charts_js
+    assert '["M",1e-5,1e-4' not in charts_js
+    assert '["X",1e-4,Infinity' not in charts_js
+    assert "<h2>B- and C-class X-ray history</h2>" in index_html
     for flare_class in ("B", "C", "M", "X"):
         assert f'data-class="{flare_class}"' in index_html
 
@@ -63,14 +64,18 @@ def test_frontend_uses_central_production_api_and_logs_endpoint_errors() -> None
     assert "127.0.0.1:8000" not in frontend_source
     for endpoint in (
         "/api/solar/current",
+        "/api/solar/live",
         "/api/solar/history",
         "/api/solar/status",
         "/api/solar/probabilities",
         "/api/nasa/status",
         "/api/nasa/events",
         "/api/database/status",
+        "/api/earth/image",
     ):
         assert endpoint in api_js
+    assert "SUPABASE_DB_URL" not in frontend_source
+    assert "NASA_API_KEY" not in frontend_source
     assert "console.error" in api_js
 
 

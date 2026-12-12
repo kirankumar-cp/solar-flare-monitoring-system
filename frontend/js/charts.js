@@ -67,8 +67,6 @@
     const classes = [
       ["B",1e-7,1e-6,"#66d9e8"],
       ["C",1e-6,1e-5,"#ffd166"],
-      ["M",1e-5,1e-4,"#ff9a42"],
-      ["X",1e-4,Infinity,"#ff727d"],
     ];
     const cutoff = hours ? Date.now() - hours * 60 * 60 * 1000 : null;
     grid.replaceChildren();
