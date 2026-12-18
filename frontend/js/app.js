@@ -75,13 +75,13 @@
       byId("sidebar-status-label").textContent=current.stale?"STALE":"CONNECTED";
       byId("sidebar-status-time").textContent=`Observed ${formatTimestamp(observation.time_tag)}`;
       const observations=(Array.isArray(live.xray&&live.xray.history)?live.xray.history:[]);
-      window.SolarCharts.ensureClassCharts(observations,selectedRange);
+      window.SolarCharts.renderXrayChart(observations,selectedRange);
     }catch(error){
       updateActivityRisk(null);
       byId("sun-flux").textContent="—";byId("sun-class").textContent="—";byId("sun-satellite").textContent="—";
       byId("sun-freshness").textContent="UNAVAILABLE";byId("sun-age").textContent=error.message||"NOAA GOES unavailable";
       byId("sidebar-status-dot").className="status-dot";byId("sidebar-status-label").textContent="OFFLINE";byId("sidebar-status-time").textContent="NOAA GOES unavailable";
-      window.SolarCharts.ensureClassCharts([],selectedRange);
+      window.SolarCharts.renderXrayChart([],selectedRange);
       showToast(error.message||"NOAA GOES data unavailable.");
     }
   }
@@ -244,7 +244,7 @@
   function start(){
     updateClock();setInterval(updateClock,1000);
     document.querySelectorAll("[data-view]").forEach(button=>button.addEventListener("click",()=>navigate(button.dataset.view)));
-    document.querySelectorAll("[data-range]").forEach(button=>button.addEventListener("click",()=>{selectedRange=Number(button.dataset.range);document.querySelectorAll("[data-range]").forEach(item=>item.classList.toggle("active",item===button));window.SolarCharts.ensureClassCharts(latestLive&&latestLive.xray&&latestLive.xray.history?latestLive.xray.history:[],selectedRange);}));
+    document.querySelectorAll("[data-range]").forEach(button=>button.addEventListener("click",()=>{selectedRange=Number(button.dataset.range);document.querySelectorAll("[data-range]").forEach(item=>item.classList.toggle("active",item===button));window.SolarCharts.renderXrayChart(latestLive&&latestLive.xray&&latestLive.xray.history?latestLive.xray.history:[],selectedRange);}));
     document.querySelectorAll("[data-class]").forEach(button=>button.addEventListener("click",()=>{selectedClass=button.dataset.class;document.querySelectorAll("[data-class]").forEach(item=>item.classList.toggle("active",item===button));loadHistory();}));
     byId("refresh-button").addEventListener("click",refreshNow);
     byId("mobile-menu").addEventListener("click",()=>{byId("sidebar").classList.add("open");byId("sidebar-backdrop").classList.add("open");});
