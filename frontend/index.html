@@ -82,14 +82,17 @@
           </article>
           <article class="card sun-chart-card">
             <div class="section-heading">
-              <div><p class="eyebrow">REAL GOES OBSERVATIONS</p><h2>B- and C-class X-ray history</h2></div>
+              <div><p class="eyebrow">REAL GOES OBSERVATIONS</p><h2>GOES X-ray flux history</h2></div>
               <div class="range-controls" aria-label="Chart time range">
                 <button type="button" data-range="6">6H</button>
                 <button type="button" data-range="24" class="active">24H</button>
                 <button type="button" data-range="168">7D</button>
               </div>
             </div>
-            <div class="class-chart-grid" id="class-chart-grid"></div>
+            <div class="live-chart-wrap">
+              <canvas id="live-xray-chart" aria-label="GOES X-ray flux history" role="img"></canvas>
+              <div class="chart-empty" id="live-xray-chart-empty"><p>Loading observations…</p></div>
+            </div>
           </article>
         </section>
 

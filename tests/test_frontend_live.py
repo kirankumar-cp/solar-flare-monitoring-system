@@ -29,7 +29,7 @@ def test_frontend_uses_official_orbital_radar_embed() -> None:
     assert 'https://orbitalradar.com/orbital-eye?embed=1' in html
 
 
-def test_frontend_api_and_chart_thresholds_cover_real_views() -> None:
+def test_frontend_has_full_range_live_xray_chart() -> None:
     api_js = (PROJECT_ROOT / "frontend" / "js" / "api.js").read_text(encoding="utf-8")
     charts_js = (PROJECT_ROOT / "frontend" / "js" / "charts.js").read_text(encoding="utf-8")
     index_html = (PROJECT_ROOT / "frontend" / "index.html").read_text(encoding="utf-8")
@@ -37,14 +37,13 @@ def test_frontend_api_and_chart_thresholds_cover_real_views() -> None:
     assert 'live: () => request("/api/solar/live")' in api_js
     assert 'nasaCmeEvents: () => request("/api/nasa/cme-events")' in api_js
     assert 'probabilities: () => request("/api/solar/probabilities")' in api_js
-    for chart_class in (
-        '["B",1e-7,1e-6',
-        '["C",1e-6,1e-5',
-    ):
-        assert chart_class in charts_js
-    assert '["M",1e-5,1e-4' not in charts_js
-    assert '["X",1e-4,Infinity' not in charts_js
-    assert "<h2>B- and C-class X-ray history</h2>" in index_html
+    assert "function renderXrayChart(observations, hours)" in charts_js
+    assert 'label:"GOES X-ray flux"' in charts_js
+    assert 'id="live-xray-chart"' in index_html
+    assert "<h2>GOES X-ray flux history</h2>" in index_html
+    assert 'data-range="6"' in index_html
+    assert 'data-range="24"' in index_html
+    assert 'data-range="168"' in index_html
     for flare_class in ("B", "C"):
         assert f'data-class="{flare_class}"' in index_html
     assert 'data-class="M"' not in index_html
